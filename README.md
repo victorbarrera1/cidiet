@@ -10,12 +10,13 @@ cidiet reads your real run history, tells you how many minutes (and dollars) wen
 ![cidiet measuring waste, finding the causes and fixing them](docs/demo.gif)
 
 ```bash
-uvx cidiet check            # lint .github/workflows (no token, no network)
-uvx cidiet waste OWNER/REPO # measure the last 30 days of real runs
-uvx cidiet fix --repo OWNER/REPO --write
+uv tool install git+https://github.com/victorbarrera1/cidiet
+cidiet check            # lint .github/workflows (no token, no network)
+cidiet waste OWNER/REPO # measure the last 30 days of real runs
+cidiet fix --repo OWNER/REPO --write
 ```
 
-Not on PyPI yet in your mirror? `uvx --from git+https://github.com/victorbarrera1/cidiet cidiet check` works too.
+cidiet is not on PyPI yet, so it installs from GitHub. To try it once without installing: `uvx --from git+https://github.com/victorbarrera1/cidiet cidiet check`.
 The demo above runs on a [sample month of runs](examples/sample-history.json) so you can try it without a token: `cidiet waste --load examples/sample-history.json`.
 
 ## Why?
