@@ -1,0 +1,63 @@
+name: cidiet
+description: Find and fix the wasted minutes in your GitHub Actions.
+author: Víctor Barrera
+branding:
+  icon: scissors
+  color: green
+
+inputs:
+  command:
+    description: "`check` lints the workflow files; `waste` measures real runs and writes a job summary."
+    default: check
+  path:
+    description: Repository path to check.
+    default: "."
+  fail-on:
+    description: "`warning`, `info` or `never`."
+    default: warning
+  repo:
+    description: OWNER/REPO to measure with `waste`.
+    default: ${{ github.repository }}
+  days:
+    description: Days of history for `waste`.
+    default: "30"
+  token:
+    description: "Token with `actions: read` for `waste`."
+    default: ${{ github.token }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install cidiet
+      shell: bash
+      run: |
+        python3 -m venv "$RUNNER_TEMP/cidiet"
+        bin="$RUNNER_TEMP/cidiet/bin"
+        [ -d "$bin" ] || bin="$RUNNER_TEMP/cidiet/Scripts"
+        "$bin/python" -m pip install --quiet --disable-pip-version-check "$GITHUB_ACTION_PATH"
+        echo "$bin" >> "$GITHUB_PATH"
+
+    - name: Run cidiet
+      shell: bash
+      env:
+        CIDIET_COMMAND: ${{ inputs.command }}
+        CIDIET_PATH: ${{ inputs.path }}
+        CIDIET_FAIL_ON: ${{ inputs.fail-on }}
+        CIDIET_REPO: ${{ inputs.repo }}
+        CIDIET_DAYS: ${{ inputs.days }}
+        GITHUB_TOKEN: ${{ inputs.token }}
+        FORCE_COLOR: "1"
+      run: |
+        case "$CIDIET_COMMAND" in
+          check)
+            cidiet check "$CIDIET_PATH" --fail-on never
+            cidiet check "$CIDIET_PATH" --format github --fail-on "$CIDIET_FAIL_ON"
+            ;;
+          waste)
+            cidiet waste "$CIDIET_REPO" --days "$CIDIET_DAYS" --summary
+            ;;
+          *)
+            echo "::error::cidiet: unknown command '$CIDIET_COMMAND' (use check or waste)"
+            exit 2
+            ;;
+        esac
