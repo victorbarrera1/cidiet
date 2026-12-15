@@ -128,7 +128,7 @@ def test_missing_final_newline_in_run_block_is_kept(make_repo):
     )
     root = make_repo({})
     path = root / ".github" / "workflows" / "ci.yml"
-    path.write_text(body)
+    path.write_text(body, encoding="utf-8", newline="")
     (wf,), _ = load(root)
     result = plan(wf, check([wf]), default_timeout=30)
     assert result.skipped == []

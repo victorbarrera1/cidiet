@@ -15,11 +15,11 @@ def make_repo(tmp_path: Path) -> Callable[..., Path]:
         wf_dir = tmp_path / ".github" / "workflows"
         wf_dir.mkdir(parents=True, exist_ok=True)
         for name, body in workflows.items():
-            (wf_dir / name).write_text(textwrap.dedent(body).lstrip(), encoding="utf-8")
+            (wf_dir / name).write_text(textwrap.dedent(body).lstrip(), encoding="utf-8", newline="")
         for name, body in (files or {}).items():
             target = tmp_path / name
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(body, encoding="utf-8")
+            target.write_text(body, encoding="utf-8", newline="")
         return tmp_path
 
     return _make
