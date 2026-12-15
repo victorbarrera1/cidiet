@@ -15,14 +15,14 @@ from cidiet.history import Report
 from cidiet.rules import RULES, Finding, Severity
 
 WASTE_FIX = {
-    "superseded": ("CD101", "cancel stale runs with a concurrency group"),
-    "duplicate": ("CD104", "build each commit once: limit `push` to the default branch"),
-    "re-run": (None, "fix the flaky jobs listed below"),
+    "superseded": ("CD101", "add a concurrency group"),
+    "duplicate": ("CD104", "run `push` on main only"),
+    "re-run": (None, "fix the flaky jobs below"),
 }
 WASTE_LABEL = {
-    "superseded": "kept running after a newer push",
+    "superseded": "outrun by a newer push",
     "duplicate": "same commit built twice",
-    "re-run": "attempts thrown away by re-runs",
+    "re-run": "thrown away by re-runs",
 }
 SEVERITY_STYLE = {Severity.WARNING: "yellow", Severity.INFO: "cyan"}
 
@@ -129,9 +129,12 @@ def _headline(report: Report) -> Group:
         (f"{_minutes(report.waste_minutes)} min ({share:.0%})", style),
         " · ",
         (_money(report.waste_cost), style),
-        f"  ≈ {_money(report.monthly(report.waste_cost))}/month"
-        f", {_minutes(report.monthly(report.waste_minutes))} min/month",
     )
+    if report.days != 30:
+        waste.append(
+            f"  ≈ {_money(report.monthly(report.waste_cost))} and "
+            f"{_minutes(report.monthly(report.waste_minutes))} min a month"
+        )
     return Group(top, Text(), waste)
 
 
@@ -144,7 +147,7 @@ def waste_text(console: Console, report: Report) -> None:
     table.add_column("min", justify="right")
     table.add_column("$", justify="right")
     table.add_column("jobs", justify="right")
-    table.add_column("fix")
+    table.add_column("fix", no_wrap=True)
     for kind, bucket in sorted(report.waste.items(), key=lambda kv: -kv[1].minutes):
         if not bucket.jobs:
             continue
@@ -159,7 +162,7 @@ def waste_text(console: Console, report: Report) -> None:
         )
     if report.timed_out.jobs:
         table.add_row(
-            "[bold]timed out[/]\n[dim]jobs that hit their time limit[/]",
+            "[bold]timed out[/]\n[dim]hit the time limit[/]",
             _minutes(report.timed_out.minutes),
             _money(report.timed_out.cost),
             str(report.timed_out.jobs),
