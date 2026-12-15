@@ -190,7 +190,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--write", action="store_true", help="edit the files in place")
     p.add_argument("--check", action="store_true", help="exit 1 if anything would change")
     p.add_argument("--select", help="only these fixable rules (CD101, CD102, CD103)")
-    p.add_argument("--timeout", type=int, default=30, help="timeout when history is unknown")
+    p.add_argument(
+        "--timeout",
+        type=int,
+        help="timeout-minutes for jobs with no run history (default: leave them alone)",
+    )
     _history_args(p, repo_required=False)
     p.set_defaults(func=cmd_fix)
 

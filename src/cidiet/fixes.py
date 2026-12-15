@@ -18,7 +18,6 @@ from ruamel.yaml.comments import CommentedMap
 from cidiet.rules import CONCURRENCY_SNIPPET, Finding
 from cidiet.workflows import Workflow, WorkflowError, parse_workflow
 
-DEFAULT_TIMEOUT = 30
 FIXABLE = ("CD101", "CD102", "CD103")
 
 
@@ -50,6 +49,12 @@ class FileFix:
                 tofile=f"b/{name}",
             )
         )
+
+
+NO_TIMEOUT_DATA = (
+    "no run history for this job; use --repo OWNER/REPO to size it from real runs "
+    "or --timeout N to set it yourself"
+)
 
 
 def _is_flow(node: Any) -> bool:
@@ -129,7 +134,7 @@ def plan(
     wf: Workflow,
     findings: list[Finding],
     timeouts: dict[str, int] | None = None,
-    default_timeout: int = DEFAULT_TIMEOUT,
+    default_timeout: int | None = None,
 ) -> FileFix:
     """Build the fixed text for one workflow from its fixable findings."""
     result = FileFix(workflow=wf, fixed_text=wf.text)
@@ -144,8 +149,12 @@ def plan(
         if finding.rule == "CD101":
             outcome = _concurrency_insert(wf)
         elif finding.rule == "CD102":
-            minutes[finding.job] = (timeouts or {}).get(finding.job, default_timeout)
-            outcome = _timeout_insert(wf, finding.job, minutes[finding.job])
+            value = (timeouts or {}).get(finding.job, default_timeout)
+            if value is None:
+                result.skipped.append((finding, NO_TIMEOUT_DATA))
+                continue
+            minutes[finding.job] = value
+            outcome = _timeout_insert(wf, finding.job, value)
         else:
             outcome = _cache_insert(wf, finding.job, finding.data["step"], finding.data["cache"])
         if isinstance(outcome, str):
@@ -159,7 +168,13 @@ def plan(
 
     lines = wf.text.splitlines(keepends=True)
     newline = "\r\n" if lines and lines[0].endswith("\r\n") else "\n"
-    if lines and not lines[-1].endswith(("\n", "\r")):
+    # Only touch a missing final newline when inserting after the last line: adding
+    # one would change the value of a trailing `run: |` block.
+    if (
+        lines
+        and not lines[-1].endswith(("\n", "\r"))
+        and any(i.before >= len(lines) for i in inserts)
+    ):
         lines[-1] += newline
     for insert in sorted(inserts, key=lambda i: (i.before, i.order), reverse=True):
         lines[insert.before : insert.before] = [line + newline for line in insert.lines]

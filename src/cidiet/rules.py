@@ -71,12 +71,16 @@ def rule(rule_id: str, title: str, why: str):
 
 # --------------------------------------------------------------------------- helpers
 
+# Only pull request runs share a group; every other run (pushes, tags, releases,
+# deploys) gets its own group through run_id, so nothing outside a PR is ever
+# cancelled or queued behind another run.
 CONCURRENCY_SNIPPET = (
     "concurrency:\n"
-    "  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}\n"
-    "  cancel-in-progress: "
-    "${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}"
+    "  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}\n"
+    "  cancel-in-progress: true"
 )
+
+PR_CODE_TYPES = {"opened", "synchronize", "reopened"}
 
 NODE_LOCKFILES = {
     "package-lock.json": "npm",
@@ -88,6 +92,37 @@ NODE_LOCKFILES = {
 
 def _is_triggered_by_code_changes(wf: Workflow) -> bool:
     return bool(set(wf.triggers) & ({"push"} | PR_EVENTS))
+
+
+def _runs_on_pr_pushes(wf: Workflow) -> bool:
+    """True when new commits on a pull request start this workflow again."""
+    for event in PR_EVENTS & set(wf.triggers):
+        config = wf.triggers[event]
+        types = config.get("types") if isinstance(config, dict) else None
+        if types is None:
+            return True  # default types include synchronize
+        types = [types] if isinstance(types, str) else list(types)
+        if "synchronize" in types:
+            return True
+    return False
+
+
+INSTALL_COMMANDS = {
+    "npm": re.compile(r"\b(npm\s+(ci|install|i)\b|npx\s)"),
+    "yarn": re.compile(r"\byarn(\s+install)?\s*($|&&|;|\n|--)", re.M),
+    "pnpm": re.compile(r"\bpnpm\s+(install|i)\b"),
+    "pip": re.compile(r"\b(pip3?\s+install|python3?\s+-m\s+pip\s+install)\b"),
+    "poetry": re.compile(r"\bpoetry\s+(install|sync)\b"),
+    "pipenv": re.compile(r"\bpipenv\s+(install|sync)\b"),
+    "maven": re.compile(r"(\bmvn\b|mvnw)"),
+    "gradle": re.compile(r"(\bgradle\b|gradlew)"),
+}
+
+
+def _job_installs(job: Job, after: int, kind: str) -> bool:
+    """Does a step after `after` download packages with this package manager?"""
+    pattern = INSTALL_COMMANDS[kind]
+    return any(pattern.search(step.run) for step in job.steps[after + 1 :])
 
 
 def _job_has_cache_step(job: Job) -> bool:
@@ -162,7 +197,7 @@ HISTORY_WORDS = re.compile(
     "times in full. Cancelling the stale runs is the single biggest saving in most repos.",
 )
 def check_concurrency(wf: Workflow) -> Iterator[Finding]:
-    if not _is_triggered_by_code_changes(wf) or "concurrency" in wf.data:
+    if not _runs_on_pr_pushes(wf) or "concurrency" in wf.data:
         return
     if "workflow_call" in wf.triggers:
         # A reusable workflow shares `github.workflow` with its caller; a group here
@@ -175,8 +210,8 @@ def check_concurrency(wf: Workflow) -> Iterator[Finding]:
         severity=Severity.WARNING,
         path=wf.display_path,
         line=wf.key_line("jobs"),
-        message="Superseded runs keep running: add a concurrency group that cancels "
-        "stale runs on pull requests and feature branches (not on the default branch).",
+        message="Superseded runs keep running: add a concurrency group that cancels the "
+        "older run when a pull request gets a new commit.",
         fixable=True,
         fix_hint=CONCURRENCY_SNIPPET,
     )
@@ -230,7 +265,7 @@ def check_setup_cache(wf: Workflow) -> Iterator[Finding]:
                 kind, safe = _python_cache_kind(wf, job)
             else:
                 kind, safe = _java_cache_kind(wf, job)
-            if kind is None:
+            if kind is None or not _job_installs(job, step.index, kind):
                 continue
             note = "" if safe else " (install the package manager before this step first)"
             yield Finding(
