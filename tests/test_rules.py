@@ -81,6 +81,12 @@ def test_no_lockfile_no_cache_finding(make_repo):
     assert findings(make_repo, {"ci.yml": PR_CI}, select={"CD103"}) == []
 
 
+def test_no_install_step_no_cache_finding(make_repo):
+    body = PR_CI.replace("npm ci && npm test", "node --version")
+    result = findings(make_repo, {"ci.yml": body}, {"package-lock.json": ""}, select={"CD103"})
+    assert result == []
+
+
 def test_concurrency_only_where_pr_commits_rerun_the_workflow(make_repo):
     push_only = "on:\n  push:\n    branches: [main]\njobs: {}\n"
     labels = "on:\n  pull_request_target:\n    types: [labeled, closed]\njobs: {}\n"

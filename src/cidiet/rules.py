@@ -107,6 +107,24 @@ def _runs_on_pr_pushes(wf: Workflow) -> bool:
     return False
 
 
+INSTALL_COMMANDS = {
+    "npm": re.compile(r"\b(npm\s+(ci|install|i)\b|npx\s)"),
+    "yarn": re.compile(r"\byarn(\s+install)?\s*($|&&|;|\n|--)", re.M),
+    "pnpm": re.compile(r"\bpnpm\s+(install|i)\b"),
+    "pip": re.compile(r"\b(pip3?\s+install|python3?\s+-m\s+pip\s+install)\b"),
+    "poetry": re.compile(r"\bpoetry\s+(install|sync)\b"),
+    "pipenv": re.compile(r"\bpipenv\s+(install|sync)\b"),
+    "maven": re.compile(r"(\bmvn\b|mvnw)"),
+    "gradle": re.compile(r"(\bgradle\b|gradlew)"),
+}
+
+
+def _job_installs(job: Job, after: int, kind: str) -> bool:
+    """Does a step after `after` download packages with this package manager?"""
+    pattern = INSTALL_COMMANDS[kind]
+    return any(pattern.search(step.run) for step in job.steps[after + 1 :])
+
+
 def _job_has_cache_step(job: Job) -> bool:
     return any(s.action in {"actions/cache", "actions/cache/restore"} for s in job.steps)
 
@@ -247,7 +265,7 @@ def check_setup_cache(wf: Workflow) -> Iterator[Finding]:
                 kind, safe = _python_cache_kind(wf, job)
             else:
                 kind, safe = _java_cache_kind(wf, job)
-            if kind is None:
+            if kind is None or not _job_installs(job, step.index, kind):
                 continue
             note = "" if safe else " (install the package manager before this step first)"
             yield Finding(
