@@ -119,3 +119,17 @@ def test_suggest_timeout():
     assert suggest_timeout([1.0, 2.0, 3.0]) == 10
     assert suggest_timeout([10.0] * 18 + [22.0, 22.0]) == 45
     assert suggest_timeout([300.0] * 5) == 360
+
+
+def test_missing_final_newline_in_run_block_is_kept(make_repo):
+    body = (
+        "on: pull_request\njobs:\n  a:\n    runs-on: x\n"
+        "    steps:\n      - run: |\n          echo hi"
+    )
+    root = make_repo({})
+    path = root / ".github" / "workflows" / "ci.yml"
+    path.write_text(body)
+    (wf,), _ = load(root)
+    result = plan(wf, check([wf]), default_timeout=30)
+    assert result.skipped == []
+    assert result.fixed_text.endswith("echo hi")

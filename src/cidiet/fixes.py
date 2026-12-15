@@ -168,7 +168,13 @@ def plan(
 
     lines = wf.text.splitlines(keepends=True)
     newline = "\r\n" if lines and lines[0].endswith("\r\n") else "\n"
-    if lines and not lines[-1].endswith(("\n", "\r")):
+    # Only touch a missing final newline when inserting after the last line: adding
+    # one would change the value of a trailing `run: |` block.
+    if (
+        lines
+        and not lines[-1].endswith(("\n", "\r"))
+        and any(i.before >= len(lines) for i in inserts)
+    ):
         lines[-1] += newline
     for insert in sorted(inserts, key=lambda i: (i.before, i.order), reverse=True):
         lines[insert.before : insert.before] = [line + newline for line in insert.lines]
