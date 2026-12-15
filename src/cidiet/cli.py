@@ -110,9 +110,7 @@ def cmd_fix(args: argparse.Namespace) -> int:
             rules = ", ".join(sorted({f.rule for f in fix.applied}))
             out.print(f"[green]fixed[/] {wf.display_path} ({len(fix.applied)}: {rules})")
         else:
-            out.print(fix.diff(), markup=False, highlight=False, end="")
-            if not fix.diff().endswith("\n"):
-                out.print()
+            render.diff(out, fix.diff())
     if not changed:
         out.print("[green]✓[/] Nothing to fix.")
     elif not args.write:

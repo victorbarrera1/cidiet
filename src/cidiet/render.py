@@ -93,6 +93,22 @@ def check_github(findings: list[Finding]) -> str:
     return "\n".join(lines)
 
 
+def diff(console: Console, text: str) -> None:
+    """Print a unified diff in color, never wrapped, so it can be saved as a patch."""
+    for line in text.splitlines():
+        if line.startswith(("+++", "---")):
+            style = "bold"
+        elif line.startswith("+"):
+            style = "green"
+        elif line.startswith("-"):
+            style = "red"
+        elif line.startswith("@@"):
+            style = "cyan"
+        else:
+            style = ""
+        console.print(Text(line, style=style), soft_wrap=True)
+
+
 # --------------------------------------------------------------------------- waste
 
 
