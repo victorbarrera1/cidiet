@@ -80,7 +80,7 @@ def test_fix_dry_run_then_write(make_repo, capsys):
     assert path.read_text() == before
     assert main(["fix", str(repo), "--check"]) == 1
 
-    assert main(["fix", str(repo), "--write"]) == 0
+    assert main(["fix", str(repo), "--write", "--timeout", "30"]) == 0
     after = path.read_text()
     assert "timeout-minutes: 30" in after and "cache: npm" in after
     capsys.readouterr()

@@ -35,7 +35,12 @@ def fixed(make_repo, body, files=None, **kwargs):
 
 
 def test_fixes_are_minimal_insertions(make_repo):
-    result = fixed(make_repo, NAIVE, {"package-lock.json": "{}", "requirements.txt": "ruff\n"})
+    result = fixed(
+        make_repo,
+        NAIVE,
+        {"package-lock.json": "{}", "requirements.txt": "ruff\n"},
+        default_timeout=30,
+    )
     assert sorted(f.rule for f in result.applied) == ["CD101", "CD102", "CD102", "CD103", "CD103"]
     removed = [
         line
@@ -63,16 +68,25 @@ def test_timeouts_from_history(make_repo):
 
 
 def test_flow_style_jobs_are_skipped_not_mangled(make_repo):
-    body = "on: push\njobs:\n  test: {runs-on: ubuntu-latest, steps: [{run: echo hi}]}\n"
-    result = fixed(make_repo, body)
+    body = "on: pull_request\njobs:\n  test: {runs-on: ubuntu-latest, steps: [{run: echo hi}]}\n"
+    result = fixed(make_repo, body, default_timeout=30)
     assert [f.rule for f in result.applied] == ["CD101"]
     assert [f.rule for f, _ in result.skipped] == ["CD102"]
 
 
 def test_unfixable_findings_are_reported_as_skipped(make_repo):
-    result = fixed(make_repo, NAIVE, {"pnpm-lock.yaml": ""})
+    body = NAIVE.replace("- run: npm ci", "- run: pnpm install")
+    result = fixed(make_repo, body, {"pnpm-lock.yaml": ""}, default_timeout=30)
     reasons = {f.rule: why for f, why in result.skipped}
     assert reasons == {"CD103": "needs a manual change"}
+
+
+def test_timeouts_are_never_guessed(make_repo):
+    result = fixed(make_repo, NAIVE, timeouts={"test": 15})
+    assert "    timeout-minutes: 15\n" in result.fixed_text
+    assert result.fixed_text.count("timeout-minutes") == 1
+    (skipped, reason), *_ = result.skipped
+    assert skipped.job == "lint" and "--repo" in reason
 
 
 def test_crlf_and_missing_final_newline(make_repo):
@@ -81,7 +95,7 @@ def test_crlf_and_missing_final_newline(make_repo):
     path = root / ".github" / "workflows" / "ci.yml"
     path.write_bytes(body.encode())
     (wf,), _ = load(root)
-    result = plan(wf, check([wf]))
+    result = plan(wf, check([wf]), default_timeout=30)
     assert result.changed
     assert "\r\n    timeout-minutes: 30\r\n" in result.fixed_text
     assert "\n" not in result.fixed_text.replace("\r\n", "")
