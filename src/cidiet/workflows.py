@@ -263,7 +263,8 @@ def load(target: Path) -> tuple[list[Workflow], list[WorkflowError]]:
     errors: list[WorkflowError] = []
     for path in discover(target):
         try:
-            text = path.read_text(encoding="utf-8")
+            with path.open(encoding="utf-8", newline="") as handle:
+                text = handle.read()
             workflows.append(parse_workflow(text, path, root))
         except (OSError, UnicodeDecodeError) as exc:
             errors.append(WorkflowError(f"{path}: {exc}"))
