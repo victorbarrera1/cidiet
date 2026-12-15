@@ -1,0 +1,10 @@
+{
+  "name": "webshop",
+  "private": true,
+  "scripts": {
+    "lint": "eslint .",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "build:mac": "electron-builder --mac"
+  }
+}
