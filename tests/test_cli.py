@@ -130,3 +130,12 @@ def test_rules_lists_every_rule(capsys):
     main(["rules"])
     out = capsys.readouterr().out
     assert all(f"CD10{i}" in out for i in range(1, 7))
+
+
+def test_fix_diff_is_a_valid_patch(make_repo, capsys):
+    long_line = "name: CI  # " + "x" * 120
+    repo = make_repo({"ci.yml": NAIVE.replace("name: CI", long_line)})
+    main(["fix", str(repo)])
+    out = capsys.readouterr().out
+    assert long_line in out
+    assert out.startswith("--- a/.github/workflows/ci.yml")
