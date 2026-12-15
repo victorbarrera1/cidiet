@@ -1,0 +1,22 @@
+name: New rule idea
+description: A pattern that wastes CI minutes and that cidiet should catch
+labels: [rule]
+body:
+  - type: textarea
+    id: pattern
+    attributes:
+      label: The wasteful pattern
+      description: A short workflow snippet that shows it.
+      render: yaml
+    validations:
+      required: true
+  - type: textarea
+    id: cost
+    attributes:
+      label: Why it costs minutes
+    validations:
+      required: true
+  - type: textarea
+    id: fix
+    attributes:
+      label: How to fix it (and whether it can be fixed automatically)
