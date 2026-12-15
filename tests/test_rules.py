@@ -60,10 +60,14 @@ def test_timeout_not_required_for_reusable_call(make_repo):
 
 
 def test_cache_kinds(make_repo):
-    py = PR_CI.replace("actions/setup-node@v4", "actions/setup-python@v5").replace(
-        "node-version: 22", "python-version: '3.13'"
+    py = (
+        PR_CI.replace("actions/setup-node@v4", "actions/setup-python@v5")
+        .replace("node-version: 22", "python-version: '3.13'")
+        .replace("npm ci && npm test", "python -m pip install -r requirements.txt")
     )
-    java = PR_CI.replace("actions/setup-node@v4", "actions/setup-java@v4")
+    java = PR_CI.replace("actions/setup-node@v4", "actions/setup-java@v4").replace(
+        "npm ci && npm test", "./mvnw -B verify"
+    )
     result = findings(
         make_repo,
         {"py.yml": py, "java.yml": java},
@@ -77,8 +81,25 @@ def test_no_lockfile_no_cache_finding(make_repo):
     assert findings(make_repo, {"ci.yml": PR_CI}, select={"CD103"}) == []
 
 
+def test_concurrency_only_where_pr_commits_rerun_the_workflow(make_repo):
+    push_only = "on:\n  push:\n    branches: [main]\njobs: {}\n"
+    labels = "on:\n  pull_request_target:\n    types: [labeled, closed]\njobs: {}\n"
+    sync = "on:\n  pull_request:\n    types: [opened, synchronize]\njobs: {}\n"
+    result = findings(
+        make_repo, {"p.yml": push_only, "l.yml": labels, "s.yml": sync}, select={"CD101"}
+    )
+    assert [f.path for f in result] == [".github/workflows/s.yml"]
+
+
+def test_concurrency_fix_never_cancels_outside_pull_requests():
+    from cidiet.rules import CONCURRENCY_SNIPPET
+
+    assert "github.event.pull_request.number || github.run_id" in CONCURRENCY_SNIPPET
+
+
 def test_pnpm_without_action_setup_is_not_auto_fixable(make_repo):
-    (finding,) = findings(make_repo, {"ci.yml": PR_CI}, {"pnpm-lock.yaml": ""}, select={"CD103"})
+    body = PR_CI.replace("npm ci && npm test", "pnpm install --frozen-lockfile")
+    (finding,) = findings(make_repo, {"ci.yml": body}, {"pnpm-lock.yaml": ""}, select={"CD103"})
     assert finding.fix_hint == "cache: pnpm"
     assert not finding.fixable
 
