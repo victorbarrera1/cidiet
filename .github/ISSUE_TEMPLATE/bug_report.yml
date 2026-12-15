@@ -1,0 +1,29 @@
+name: Bug report
+description: cidiet reported something wrong, missed something, or a fix broke a workflow
+labels: [bug]
+body:
+  - type: input
+    id: command
+    attributes:
+      label: Command
+      placeholder: cidiet fix --write
+    validations:
+      required: true
+  - type: textarea
+    id: workflow
+    attributes:
+      label: Workflow file (or a link to it)
+      render: yaml
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected and what happened
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: cidiet version
+      placeholder: cidiet --version
